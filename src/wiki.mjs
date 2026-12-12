@@ -36,7 +36,9 @@ export const DEFAULT_MIN = 0.75;
  */
 export const FAMILIES = ["claude", "gpt"];
 export function familyOf(model) {
-  const m = String(model ?? "").trim().toLowerCase();
+  // Normalize known catalog namespaces only. Unknown providers stay unclassified.
+  const m = String(model ?? "").trim().toLowerCase()
+    .replace(/^(?:openrouter\/)?(?:openai\/(?=gpt|chatgpt|codex|o\d)|anthropic\/(?=claude))/, "");
   if (m.startsWith("claude")) return "claude";
   if (/^(gpt|chatgpt|codex|o\d)/.test(m)) return "gpt";
   return null;
