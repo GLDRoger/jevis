@@ -331,3 +331,12 @@ test('Astra gets the same actionable guidance through Codex and qualified provid
   assert.ok(nudgeText('session', 'anthropic/claude-opus-5-5').ids.includes('design-claude'));
   assert.ok(nudgeText('session', 'unknown/gpt-6.3-astra').ids.includes('design-other'));
 });
+
+test("a personal swarm reminder reaches the owner but never recurses through worker follow-ups", async () => {
+  put(user, "swarm", "hook: prompt", "Get an independent challenge.");
+  const model = "gpt-6.3-astra";
+  assert.equal(context(await prompt("owner", model)), "Get an independent challenge.");
+  assert.equal(await prompt("child", model, "You were called by another agent. Do this task yourself. Challenge the plan."), null);
+  assert.equal(await prompt("child", model, "Check the counterexample."), null);
+  assert.deepEqual(calls, []);
+});
