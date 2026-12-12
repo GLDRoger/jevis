@@ -17,7 +17,7 @@ Jevis never blocks a tool call, manages permissions, or filters output. Outside 
 Preview what a hook outputs anytime:
 
 ```sh
-echo '{"session_id":"try","model":"gpt-6.2-sol"}' | node bin/jevis.mjs hook session
+echo '{"session_id":"try","model":"gpt-6.3-astra"}' | node bin/jevis.mjs hook session
 ```
 
 ## The tips
@@ -27,7 +27,7 @@ Each tip is a Markdown file in [`nudges/`](../nudges/). Frontmatter sets when it
 | `hook:` | When it fires | Shipped tips |
 | --- | --- | --- |
 | `session` | Session start, resume, clear, and compaction-restarts | `base-session.md`, `base-session-judgment.md`, `design-base.md`, plus one of `design-claude.md`, `design-gpt.md`, or `design-other.md` |
-| `prompt` | Every message | `base-prompt-copy.md` (UI copy), `base-prompt-web.md` (check the web for a better approach), and `gpt-prompt.md` for GPT |
+| `prompt` | Every message | `base-prompt-copy.md` (UI copy), `base-prompt-web.md` (check changing external facts against primary sources), and `gpt-prompt.md` for GPT |
 | `feedback` | Short vague pushback ("not good", "try again") — ≤8 words, not a question | `base-feedback.md` |
 | `feedback-repeat` | Second and later vague pushback in a session | `base-feedback-repeat.md` |
 | `worker` | Every message in a worker session (replaces `prompt` tips) | none shipped; add your own |

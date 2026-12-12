@@ -1,4 +1,4 @@
 ---
 hook: prompt
 ---
-Web: your training is out of date. Before you settle on an approach to this request, search the web for an easier, better, or faster way to do it.
+When the answer depends on changing external facts or unfamiliar APIs, check current primary sources. For local behavior, start with the repository and runtime.
