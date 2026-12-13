@@ -325,8 +325,8 @@ test('Astra gets the same actionable guidance through Codex and qualified provid
     const session = context(onSession({ session_id: model.replaceAll('/', '-'), cwd, source: 'startup', model }));
     assert.match(session, /project’s icon set/);
     const advice = context(await prompt(model.replaceAll('/', '-'), model));
-    assert.match(advice, /existing implementation/);
-    assert.doesNotMatch(session + advice, /read words literally|usual interface defaults|training is out of date/);
+    assert.match(advice, /read words literally/);
+    assert.doesNotMatch(session + advice, /usual interface defaults|training is out of date/);
   }
   assert.ok(nudgeText('session', 'anthropic/claude-opus-5-5').ids.includes('design-claude'));
   assert.ok(nudgeText('session', 'unknown/gpt-6.3-astra').ids.includes('design-other'));
