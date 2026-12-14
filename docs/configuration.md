@@ -102,7 +102,7 @@ Everything stays under `~/.jevis/` (`700` dirs, `600` files on macOS/Linux). `--
 
 ## Cost and privacy
 
-- **Tips:** chosen locally, zero network calls. Context cost is ~3.5 KB at session start/compaction, ~0.2 KB per message (~0.5 KB for GPT), and a line or two on tool triggers.
+- **Tips:** chosen locally, zero network calls. Context cost is ~3.5 KB at session start (up to 8 KB total on compaction when feeding back an active progress file), ~0.2 KB per message (~0.5 KB for GPT), and a line or two on tool triggers.
 - **Decision model:** only called for the design review gate and custom lessons. Sends raw prompts, commands/added lines, filenames, and final messages without redaction — so anything typed into a command goes to the decider and `jev/calls.jsonl`. Set `JEVIS_PRICE_IN`/`JEVIS_PRICE_OUT` to have `node bin/jevis.mjs cost` print dollar totals.
 - **Reviewer:** runs on your local `claude` or `codex` CLI plan.
 - **Workers:** zero decision-model or reviewer calls.
