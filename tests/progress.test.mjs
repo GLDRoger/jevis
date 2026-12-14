@@ -7,7 +7,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import { WORKER_MARKER } from "../src/context.mjs";
 import { onPost, onPrompt, onSession, onTool } from "../src/hooks.mjs";
 import { NUDGES_ROOT } from "../src/nudges.mjs";
-import { extractBashCandidates, formatProgressBlock, isProgressPath, loadActiveProgress, MAX_READ_BYTES, SESSION_CONTEXT_BUDGET } from "../src/progress.mjs";
+import { extractBashCandidates, formatProgressBlock, isProgressPath, isReadOnlyBash, loadActiveProgress, MAX_READ_BYTES, SESSION_CONTEXT_BUDGET } from "../src/progress.mjs";
 import { readLog } from "../src/state.mjs";
 
 let home, cwd, scratch, prev;
@@ -98,6 +98,11 @@ test("extractBashCandidates: OS-independent POSIX/Windows parsing, heredocs, her
 
   const gitBash = extractBashCandidates(`cat > /c/Users/n/scratch/PROGRESS.md`, { cwd: "C:\\repo", home: "C:\\Users\\n", gitRoot: "C:\\repo", platform: "win32" });
   assert.deepEqual(gitBash.paths, ["C:\\Users\\n\\scratch\\PROGRESS.md"]);
+
+  assert.equal(isReadOnlyBash("cat C:\\Users\\RUNNER~1\\Temp\\other-PROGRESS.md", { platform: "win32" }), true);
+  assert.equal(isReadOnlyBash("Get-Content 'C:\\Users\\n\\PROGRESS.md'", { platform: "win32" }), true);
+  assert.equal(isReadOnlyBash("Set-Content 'C:\\Users\\n\\PROGRESS.md' 'hi'", { platform: "win32" }), false);
+  assert.equal(isReadOnlyBash("Get-Content a.md > PROGRESS.md", { platform: "win32" }), false);
 
   const tildeAndRel = extractBashCandidates(`echo hi > ~/my-progress.md; echo hi > PROGRESS.md`, { cwd: pxRepo, home: "/Users/test", gitRoot: pxRepo, platform: "darwin" });
   assert.deepEqual(tildeAndRel.paths, ["/Users/test/my-progress.md", posix.join(pxRepo, "PROGRESS.md")]);

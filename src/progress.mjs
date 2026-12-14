@@ -74,8 +74,11 @@ function saveActiveProgress(sessionId, next) {
   const dir = progressDir(sessionId, { create: true });
   const file = join(dir, "active.json");
   const current = loadActiveProgress(sessionId);
-  // Keep the more recent file write if two hooks finish slightly out of order.
-  if (current?.mtimeNs && next.mtimeNs && BigInt(current.mtimeNs) > BigInt(next.mtimeNs)) return true;
+  // Keep the more recent write if two hooks finish slightly out of order; compare writtenAt across different files so `mv`/`cp -p` of an older-mtime file still takes effect.
+  if (current) {
+    if (current.path === next.path && current.mtimeNs && next.mtimeNs && BigInt(current.mtimeNs) > BigInt(next.mtimeNs)) return true;
+    if (current.path !== next.path && (current.writtenAt ?? 0) > (next.writtenAt ?? 0)) return true;
+  }
   return writeJsonAtomic(file, next);
 }
 
@@ -378,10 +381,11 @@ export function extractBashCandidates(command, { cwd = "", home = homedir(), git
 /** Whether a shell command is provably read-only (cannot write files), so we never probe or hijack active state on reads. */
 export function isReadOnlyBash(command, { platform = process.platform } = {}) {
   if (!command || typeof command !== "string") return true;
-  if (platform === "win32") return false;
   try {
     if (plainRead(command)) return true;
-    return bashFacts(command).writes_file === false;
+    if (bashFacts(command).writes_file === false) return true;
+    if (platform === "win32" && /^\s*(?:Get-Content|gc|Select-String|sls)\b[^>|;&\r\n]*$/i.test(command)) return true;
+    return false;
   } catch {
     return false;
   }
