@@ -346,7 +346,10 @@ export function extractBashCandidates(command, { cwd = "", home = homedir(), git
       continue;
     }
 
-    // 4. Extract candidate `.md` path tokens from this statement
+    // 4. Skip read-only statements (e.g., `cat other/PROGRESS.md; echo x > run.log`) so concurrent reads never hijack active state
+    if (isReadOnlyBash(rawStmt, { platform })) continue;
+
+    // 5. Extract candidate `.md` path tokens from this statement
     const rawTokens = [];
     for (const m of expanded.matchAll(/(?:"([^"\r\n]+\.md)"|'([^'\r\n]+\.md)')/gi)) {
       rawTokens.push(m[1] ?? m[2]);
@@ -736,7 +739,7 @@ function truncateMarkdown(text, bodyBudget, { partial = false } = {}) {
     if (byteLen(assemble(next)) <= bodyBudget) {
       rescued.push(item);
     } else {
-      const remaining = bodyBudget - byteLen(assemble(rescued)) - 2;
+      const remaining = bodyBudget - byteLen(assemble([...rescued, ""]));
       if (remaining >= 40) rescued.push(clipPrefixBytes(item, remaining));
       break;
     }

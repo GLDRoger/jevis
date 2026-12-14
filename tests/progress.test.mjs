@@ -104,6 +104,10 @@ test("extractBashCandidates: OS-independent POSIX/Windows parsing, heredocs, her
   assert.equal(isReadOnlyBash("Set-Content 'C:\\Users\\n\\PROGRESS.md' 'hi'", { platform: "win32" }), false);
   assert.equal(isReadOnlyBash("Get-Content a.md > PROGRESS.md", { platform: "win32" }), false);
 
+  // Mixed command: read-only `cat` segment is skipped while write segment is still probed
+  const mixed = extractBashCandidates(`cat /tmp/other-PROGRESS.md; echo ok > /tmp/run.log; echo done >> /tmp/mine-PROGRESS.md`, { cwd: pxRepo, home: "/Users/test", gitRoot: pxRepo, platform: "darwin" });
+  assert.deepEqual(mixed.paths, ["/tmp/mine-PROGRESS.md"]);
+
   const tildeAndRel = extractBashCandidates(`echo hi > ~/my-progress.md; echo hi > PROGRESS.md`, { cwd: pxRepo, home: "/Users/test", gitRoot: pxRepo, platform: "darwin" });
   assert.deepEqual(tildeAndRel.paths, ["/Users/test/my-progress.md", posix.join(pxRepo, "PROGRESS.md")]);
 });
@@ -247,6 +251,19 @@ test("budget, Unicode UTF-8 byte cap, unbreakable fencing, and huge single-line 
   assert.equal(fullLog.includes("TOP_SECRET_LEAK"), false);
 
   // Single-line 10 KB (with trailing newline) and 300 KB (> MAX_READ_BYTES) preserve BOTH start and final tail marker
+  // Oversized first unchecked item reserves heading bytes and never truncates the final checkpoint
+  const longUnchecked = join(scratch, "long-unchecked-PROGRESS.md");
+  writeFileSync(longUnchecked, [
+    "# Title",
+    "a".repeat(1200),
+    "- [ ] " + "long unchecked detail ".repeat(90),
+    "b".repeat(1200),
+    "LATEST_CHECKPOINT: migration failed; do not ship",
+  ].join("\n") + "\n");
+  const bLong = formatProgressBlock({ path: longUnchecked, writtenAt: Date.now() }, { lead: "Lead:", budget: 1800 });
+  assert.ok(bLong && bLong.utf8Bytes <= 1800);
+  assert.match(bLong.text, /LATEST_CHECKPOINT: migration failed; do not ship/);
+
   const single10k = join(scratch, "single10k-PROGRESS.md");
   writeFileSync(single10k, `START_10K_MARKER ${"a".repeat(10_500)} FINAL_10K_CHECKPOINT\n`);
   const b10 = formatProgressBlock({ path: single10k, writtenAt: Date.now() }, { lead: "Lead:", budget: 2000 });
