@@ -1,4 +1,4 @@
 ---
 hook: prompt
 ---
-When the answer depends on changing external facts or unfamiliar APIs, check current primary sources. For local behavior, start with the repository and runtime.
+Check current primary sources for changing external facts or unfamiliar APIs; check the repo and runtime for local behavior.
