@@ -6,7 +6,7 @@ The harness calls `node bin/jevis.mjs hook <name>` at five points, passing JSON 
 
 | Moment | Hook | What Jevis does |
 | --- | --- | --- |
-| Session starts, resumes, clears, or compacts | `SessionStart` (`PostCompact` too) | Injects `session` tips (session guide, judgment examples, model-family design defaults) — ~3.5 KB. `PostCompact` adds no text; it resets once-per-session tips and queues `check-in`. |
+| Session starts, resumes, clears, or compacts | `SessionStart` (`PostCompact` too) | Injects `session` tips (~3.5 KB); on compaction, also feeds back the session's active progress Markdown file within an 8 KB total cap. `PostCompact` resets once-per-session tips and queues `check-in`. |
 | You send a message | `UserPromptSubmit` | Injects `prompt` tips (~0.2 KB; ~0.5 KB for GPT) plus a `feedback` tip after short vague complaints. Records the request and turn number locally. |
 | Before a command or edit | `PreToolUse` | Injects a moment tip when triggered (`search`, `repeat-failure`, `repeat-check`, `port-in-use`, `check-in`). Never alters or blocks the call. |
 | After a tool runs | `PostToolUse` (and Claude's `PostToolUseFailure`) | Adds nothing. Logs exit codes, failures, edited files, and tool counts locally. |
@@ -27,6 +27,7 @@ Each tip is a Markdown file in [`nudges/`](../nudges/). Frontmatter sets when it
 | `hook:` | When it fires | Shipped tips |
 | --- | --- | --- |
 | `session` | Session start, resume, clear, and compaction-restarts | `base-session.md`, `base-session-judgment.md`, `design-base.md`, plus one of `design-claude.md`, `design-gpt.md`, or `design-other.md` |
+| `progress` | Compaction (`SessionStart` with `source: compact`), when this session wrote a progress/plan Markdown file | `base-progress.md` (lead line followed by the active file, capped to 8 KB total with `session` tips) |
 | `prompt` | Every message | `base-prompt-copy.md` (UI copy), `base-prompt-web.md` (check changing external facts against primary sources), and `gpt-prompt.md` for GPT |
 | `feedback` | Short vague pushback ("not good", "try again") — ≤8 words, not a question | `base-feedback.md` |
 | `feedback-repeat` | Second and later vague pushback in a session | `base-feedback-repeat.md` |

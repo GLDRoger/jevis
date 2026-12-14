@@ -8,6 +8,7 @@ import { errorMessage, outageLine } from "./health.mjs";
 import { RESULT_MEMORY, toolResult } from "./post.mjs";
 import { nudgeText } from "./nudges.mjs";
 import { isCheckCommand } from "./bash-facts.mjs";
+import { clearProgressState, formatProgressBlock, loadActiveProgress, probeProgressBeforeTool, recordProgressAfterTool, SESSION_CONTEXT_BUDGET } from "./progress.mjs";
 
 /**
  * The hooks. Every one fails open: no Jev, no key, a timeout, or a bug
@@ -223,6 +224,10 @@ function rememberTool(input, tool, rawInput, key, check) {
   const now = loadSession(input.session_id);
   let changed = false;
   const item = hookItem(tool, rawInput ?? {});
+  if (!input.agent_id && (tool === "Bash" || item?.type === "FileChange")) {
+    const probed = probeProgressBeforeTool(input.session_id, { tool, rawInput, item, toolUseId: input.tool_use_id, cwd: input.cwd });
+    if (probed.unresolvedVars.length) log({ event: "progress-unresolved", sessionId: input.session_id, vars: probed.unresolvedVars, count: probed.unresolvedVars.length });
+  }
   if (item?.type === "FileChange") {
     now.editVersion = (now.editVersion ?? 0) + 1;
     changed = true;
@@ -285,6 +290,12 @@ export function onPost(input) {
       }
       if (it.type === "FileChange" && it.success === true && !duplicate) session.editVersion = (session.editVersion ?? 0) + 1;
       session.hookResults = mergeToolResults(prior, [row]).slice(-RESULT_MEMORY);
+    }
+    if (!input.agent_id) {
+      const { harness: postHarness } = harnessOf(input, { withModel: false });
+      const { tool: postTool, input: postArgs } = postHarness === "Muse Code" ? museTool(input.tool_name, input.tool_input) : { tool: input.tool_name, input: input.tool_input };
+      const writeItem = hookItem(postTool, typeof postArgs === "string" ? { command: postArgs, input: postArgs } : postArgs ?? {}) ?? row?.it;
+      recordProgressAfterTool(input.session_id, { item: writeItem, tool: postTool, toolUseId: input.tool_use_id, success: row?.it?.success ?? null, completed: row?.it?.completed !== false, failed, turn: session.turn, cwd: input.cwd });
     }
     saveSession(input.session_id, session);
   } catch { /* post hooks always fail open */ }
@@ -430,17 +441,34 @@ export function onSession(input) {
     session.checkIn = source === "compact";
     if (source === "clear") {
       session.vagueFeedback = 0;
+      clearProgressState(sessionId);
     }
     log({ event: "session", sessionId, source, reset: true });
   }
   const outage = input.hook_event_name === "PostCompact" ? null : sessionOutage(session);
   if (!saveSession(sessionId, session)) return null;
+  const { harness } = harnessOf(input, { withModel: false });
+  // Claude Code's SessionStart may not name the model; it runs Claude models, so Claude's design list applies.
+  const model = input.model ?? session.model ?? (harness === "Claude Code" ? CLAUDE_UNKNOWN : null);
   const nudge = input.hook_event_name !== "PostCompact" && ["startup", "resume", "clear", "compact"].includes(source)
-    ? (() => {
-      const { harness } = harnessOf(input, { withModel: false });
-      // Claude Code's SessionStart may not name the model; it runs Claude models, so Claude's design list applies.
-      return nudgeContext("session", sessionId, harness, input.model ?? session.model ?? (harness === "Claude Code" ? CLAUDE_UNKNOWN : null), session);
-    })() : "";
-  const additionalContext = [outage, nudge].filter(Boolean).join("\n\n");
+    ? nudgeContext("session", sessionId, harness, model, session) : "";
+  const baseText = [outage, nudge].filter(Boolean).join("\n\n");
+  let progressText = "";
+  const activeProgress = input.hook_event_name !== "PostCompact" && source === "compact" ? loadActiveProgress(sessionId) : null;
+  if (activeProgress) {
+    try {
+      const { ids, text: lead } = nudgeText("progress", model);
+      if (lead) {
+        const baseBytes = baseText ? Buffer.byteLength(baseText, "utf8") + 2 : 0;
+        const budget = SESSION_CONTEXT_BUDGET - baseBytes;
+        const block = formatProgressBlock(activeProgress, { lead, budget });
+        if (block) {
+          log({ event: "progress", sessionId, harness, model, ids, path: activeProgress.path, bytes: block.bytes, cut: block.cut, chars: block.chars, utf8Bytes: block.utf8Bytes, mode: shadow() ? "shadow" : "live" });
+          if (!shadow()) progressText = block.text;
+        }
+      }
+    } catch { /* fail open */ }
+  }
+  const additionalContext = [baseText, progressText].filter(Boolean).join("\n\n");
   return additionalContext ? { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } } : null;
 }

@@ -266,12 +266,12 @@ test("nudges: lint reports counts and broken nudges cause exit 1 even when nudge
   const run = () => spawnSync(process.execPath, [cli, "lint"], { env: process.env, cwd, encoding: "utf8" });
   const good = run();
   assert.equal(good.status, 0, good.stderr);
-  assert.match(good.stdout, /nudges: 3 \(session 1, prompt 1, feedback 0, feedback-repeat 0, ui-edit 1, worker 0, search 0, repeat-failure 0, repeat-check 0, port-in-use 0, check-in 0\)/);
+  assert.match(good.stdout, /nudges: 3 \(session 1, progress 0, prompt 1, feedback 0, feedback-repeat 0, ui-edit 1, worker 0, search 0, repeat-failure 0, repeat-check 0, port-in-use 0, check-in 0\)/);
   const broken = put(user, "broken", "hook: unknown");
   process.env.JEVIS_NUDGES = "off";
   const bad = run();
   assert.equal(bad.status, 1, bad.stderr);
-  assert.ok(bad.stdout.includes(`BROKEN nudge ${broken}: hook must be one of session, prompt, feedback, feedback-repeat, ui-edit, worker, search`));
+  assert.ok(bad.stdout.includes(`BROKEN nudge ${broken}: hook must be one of session, progress, prompt, feedback, feedback-repeat, ui-edit, worker, search`));
 });
 
 test("nudges: config accepts on and off, rejects unknown values", () => {
@@ -325,7 +325,7 @@ test('Astra gets the same actionable guidance through Codex and qualified provid
     const session = context(onSession({ session_id: model.replaceAll('/', '-'), cwd, source: 'startup', model }));
     assert.match(session, /project’s icon set/);
     const advice = context(await prompt(model.replaceAll('/', '-'), model));
-    assert.match(advice, /read words literally/);
+    assert.match(advice, /read(?:ing)? words literally/);
     assert.doesNotMatch(session + advice, /usual interface defaults|training is out of date/);
   }
   assert.ok(nudgeText('session', 'anthropic/claude-opus-5-5').ids.includes('design-claude'));
