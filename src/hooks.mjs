@@ -103,10 +103,6 @@ function nudgeContext(hook, sessionId, harness, model, session, key = null) {
 function uiEditNudge(tool, rawInput, sessionId, harness, session) {
   try {
     const item = hookItem(tool, rawInput ?? {});
-  if (!input.agent_id && (tool === "Bash" || item?.type === "FileChange")) {
-    const probed = probeProgressBeforeTool(input.session_id, { tool, rawInput, item, toolUseId: input.tool_use_id, cwd: input.cwd });
-    if (probed.unresolvedVars.length) log({ event: "progress-unresolved", sessionId: input.session_id, vars: probed.unresolvedVars, count: probed.unresolvedVars.length });
-  }
     if (item?.type !== "FileChange" || !item.changes.some(({ path }) => UI_FILE.test(path) && !TEST_PATH.test(path.replaceAll("\\", "/")))) return "";
     return nudgeContext("ui-edit", sessionId, harness, session.model, session);
   } catch { return ""; }
@@ -228,6 +224,10 @@ function rememberTool(input, tool, rawInput, key, check) {
   const now = loadSession(input.session_id);
   let changed = false;
   const item = hookItem(tool, rawInput ?? {});
+  if (!input.agent_id && (tool === "Bash" || item?.type === "FileChange")) {
+    const probed = probeProgressBeforeTool(input.session_id, { tool, rawInput, item, toolUseId: input.tool_use_id, cwd: input.cwd });
+    if (probed.unresolvedVars.length) log({ event: "progress-unresolved", sessionId: input.session_id, vars: probed.unresolvedVars, count: probed.unresolvedVars.length });
+  }
   if (item?.type === "FileChange") {
     now.editVersion = (now.editVersion ?? 0) + 1;
     changed = true;
