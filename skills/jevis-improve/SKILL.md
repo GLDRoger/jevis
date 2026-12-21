@@ -9,7 +9,7 @@ Jevis keeps everything it does on disk as plain JSON lines. Read those files dir
 
 1. **What does it cost?** Count model calls and tokens, by day and by hook.
 2. **Is it helping?** For each check that acted, decide whether the user was better off.
-3. **What does the user keep correcting?** Look for habits that repeat across sessions, which belong in the user's instruction files.
+3. **What does the user keep correcting?** Look for habits that repeat across sessions—prioritizing deterministic repo guardrails and synthetic evals before adding more instruction prose, and pruning tips models no longer need.
 
 You write **proposals only**. Never edit the user's instruction files, Jevis's config, or any wiki entry. Write a report and a diff; the user decides what to apply.
 
@@ -19,7 +19,7 @@ You write **proposals only**. Never edit the user's instruction files, Jevis's c
 
 | Path | What it holds | Size |
 |---|---|---|
-| `~/.jevis/log.jsonl` | One row per hook decision: `prompt`, `tool`, `stop`, `review`, `session`, `hook-error` | tens of MB |
+| `~/.jevis/log.jsonl` | One row per hook decision: `prompt`, `tool`, `stop`, `review`, `session`, `nudge`, `progress`, `hook-error` | tens of MB |
 | `~/.jevis/jev/calls.jsonl` | One row per decision-model call: full state, answers, token `usage`, `ms`. Missing when `JEVIS_RECORD=off` | hundreds of MB |
 | `~/.jevis/jev/questions/<hash>.json` | The question sets those calls asked, keyed by hash | small |
 | `~/.jevis/sessions/<id>.json` | Per-session memory: current request, turn, notes shown, worker status | small each |
@@ -92,7 +92,7 @@ Also check what never acted:
 ls <jevis repo>/wiki/*/*.md ~/.jevis/wiki/*/*.md   # then compare ids against the acted counts above
 ```
 
-Judge tips (`nudge` rows) the same way: for a sample of each tip, read what the agent did right after it. A tip that never changes the next action is noise and costs context on every send; propose `off: true` or a rewrite. For `feedback` tips, also check the user's next message: a second vague correction right after means the tip didn't help. Look for vague feedback the code missed too: short dissatisfied messages with no `feedback` row in the same turn.
+Judge tips (`nudge` rows) the same way: for a sample of each tip, read what the agent did right after it. Treat always-on tips and instruction lines as a shrinking budget—as models improve, any tip that repeatedly fires with neutral impact or duplicates what current models already do natively is pure context drag; propose `off: true`, removal, or a targeted ablation against real failure transcripts. For `feedback` tips, also check the user's next message: a second vague correction right after means the tip didn't help. Look for vague feedback the code missed too: short dissatisfied messages with no `feedback` row in the same turn.
 
 A check that acted zero times in 30 days and costs a model call is a candidate for removal. One decided in code (`decide:` in its frontmatter) costs nothing and can stay.
 
@@ -115,11 +115,13 @@ Look for corrections: "no", "that's not what I asked", "stop doing X", "I told y
 
 **A habit is a lesson only when it repeats:** at least 3 times across at least 2 sessions. One annoyed message is not a lesson. For each habit, check first whether the instruction files already cover it. If they do, the gap is in the agent rather than the instructions. Report it, and propose a wording change only if the current text is ambiguous.
 
-Decide where each fix belongs, cheapest first:
+Decide where each fix belongs, most deterministic first (structure beats prose):
 
-1. **An instruction-file line** (CLAUDE.md, AGENTS.md). It costs nothing at runtime, and every agent reads it. This is the default.
-2. **A code-decided Jevis check** (`decide:` in `src/rules.mjs`). Keep the code-decided pass-claim Stop check precise; tool checks can only add context. There's no model call.
-3. **A model-judged Jevis check.** Use it only with evidence that the first two can't catch the problem and that it happened often enough to pay for a call on every matching tool use. Estimate that cost from section 1.
+1. **A deterministic repo guardrail** (API/architecture constraint, strict type, lint rule with a root-cause error message, or CI test). Catches the mistake identically every time with zero context cost. If a nuance-heavy API repeatedly causes slop in a repo, propose banning it mechanically there.
+2. **A synthetic eval or regression case** mined from the failing transcripts, so fixes can be re-tested automatically across models without burning user review time.
+3. **A code-decided Jevis check or moment tip** (`decide:` in `src/rules.mjs` or a targeted file in `nudges/`). Zero model call; fires only at the moment it matters.
+4. **An instruction-file line** (`AGENTS.md`, `CLAUDE.md`, `USER.md`, or a skill). Last resort when layers 1–3 can't catch it; whenever adding always-on prose, look for an older line to delete so context stays lean.
+5. **A model-judged Jevis check.** Use only with evidence that layers 1–4 can't catch the problem and that it happens often enough to pay for a call on every matching tool use. Estimate that cost from section 1.
 
 ## 4. Write the proposal
 
