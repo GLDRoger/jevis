@@ -31,6 +31,7 @@ test("post: Claude structured success/failure and Codex command/patch payloads",
     assert.equal(it.exit_code, 2);
   }
   assert.equal(toolResult({ ...base, ...codex, tool_response: "tests passed" }).it.success, null, "unstructured prose isn't proof");
+  assert.equal(toolResult({ ...base, ...codex, permission_mode: "default", tool_response: "tests passed" }).it.success, null, "Codex with permission_mode must not inherit Claude's PostToolUse success assumption");
   const patch = toolResult({ ...base, ...codex, tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Update File: a.mjs\n+x\n*** Move to: b.mjs\n*** End Patch" }, tool_response: "Success. Updated the following files:\nM b.mjs" }).it;
   assert.equal(patch.success, true);
   assert.deepEqual(patch.changes, [{ path: "a.mjs" }, { path: "b.mjs" }]);

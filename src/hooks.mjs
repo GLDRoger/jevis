@@ -8,7 +8,7 @@ import { errorMessage, outageLine } from "./health.mjs";
 import { RESULT_MEMORY, toolResult } from "./post.mjs";
 import { nudgeText } from "./nudges.mjs";
 import { isCheckCommand } from "./bash-facts.mjs";
-import { clearProgressState, formatProgressBlock, loadActiveProgress, probeProgressBeforeTool, recordProgressAfterTool, SESSION_CONTEXT_BUDGET } from "./progress.mjs";
+import { clearProgressState, formatProgressBlock, loadActiveProgress, probeProgressBeforeTool, pruneProgressStates, recordProgressAfterTool, SESSION_CONTEXT_BUDGET } from "./progress.mjs";
 
 /**
  * The hooks. Every one fails open: no Jev, no key, a timeout, or a bug
@@ -444,6 +444,9 @@ export function onSession(input) {
       clearProgressState(sessionId);
     }
     log({ event: "session", sessionId, source, reset: true });
+  }
+  if (source === "startup" && input.hook_event_name !== "PostCompact") {
+    pruneProgressStates({ keepSessionId: sessionId });
   }
   const outage = input.hook_event_name === "PostCompact" ? null : sessionOutage(session);
   if (!saveSession(sessionId, session)) return null;

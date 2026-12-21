@@ -17,11 +17,19 @@ import { commandText, readSession } from "./transcript.mjs";
 export function harnessOf(input, { withModel = true } = {}) {
   if (input.model_provider === "gemini-cli" || input.model_provider === "antigravity") return { harness: input.model_provider === "gemini-cli" ? "Gemini CLI" : "Antigravity CLI", model: input.model ? String(input.model) : null };
   if (input.model_provider === "meta") return { harness: "Muse Code", model: input.model ? String(input.model) : null };
+  const transcript = input.transcript_path ?? "";
   // Claude Code now names the model on some events too, so its transcript path decides first.
-  const claude = /[\\/]\.claude[\\/]projects[\\/]/.test(input.transcript_path ?? "") || "permission_mode" in input;
-  if (claude) return { harness: "Claude Code", model: input.model ? String(input.model) : withModel ? tailModel(input.transcript_path) : null };
-  if (input.model) return { harness: "Codex", model: String(input.model) };
-  return { harness: "Codex", model: null };
+  if (/[\\/]\.claude[\\/]projects[\\/]/.test(transcript)) {
+    return { harness: "Claude Code", model: input.model ? String(input.model) : withModel ? tailModel(transcript) : null };
+  }
+  const model = input.model ? String(input.model) : null;
+  // Codex also sends `permission_mode` on newer builds; recognize Codex before falling back to `permission_mode`.
+  const codex = /[\\/]\.codex[\\/]/.test(transcript) || "turn_id" in input || Boolean(model && !/^claude\b/i.test(model));
+  if (codex) return { harness: "Codex", model };
+  if ("permission_mode" in input) {
+    return { harness: "Claude Code", model: model ?? (withModel ? tailModel(transcript) : null) };
+  }
+  return { harness: "Codex", model };
 }
 
 /** The model from the end of a Claude Code transcript, without reading a long file whole. */
