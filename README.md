@@ -6,7 +6,7 @@ Tips live in plain Markdown files you can read, edit, or turn off. Code picks th
 
 Example — an agent is about to run `grep -rn TODO src`:
 - **Without Jevis:** `grep` runs as normal.
-- **With Jevis:** the command still runs, and the agent gets: *"Search with `rg` instead of `grep` and `fd` instead of `find`: they are installed here, faster, and respect `.gitignore`."*
+- **With Jevis:** the command still runs, and the agent gets: *"Use `rg` instead of `grep` and `fd` instead of `find` (faster and `.gitignore`-aware)."*
 
 Jevis never blocks a tool call or an edit. It only sends the agent back in two cases: when its final message claims checks pass even though a check failed after the last edit, or when the optional visual design review spots real fixes. See [Tips and hooks](docs/tips.md) for every hook and tip.
 

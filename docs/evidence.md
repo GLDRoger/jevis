@@ -54,7 +54,7 @@ Also from that run: [73-second explainer video](https://github.com/GLDRoger/jevi
 
 The only test that matters is your own sessions:
 
-- **Shadow mode skips tips:** `JEVIS_MODE=shadow` doesn't send or log tips — it's only for dry-running decision-model calls (`cost` and `stats`) for custom lessons or the design review.
+- **Shadow mode skips tips:** `JEVIS_MODE=shadow` doesn't send tips or inject progress files (it still logs `progress` events so you can inspect them) — it's primarily for dry-running decision-model calls (`cost` and `stats`) for custom lessons or the design review.
 - **Count tip fires directly:** `stats` and `cost` don't cover tips; use the `jq` one-liner in [See what it's doing](configuration.md#see-what-its-doing).
 - **Check transcripts after tips fire:** run [`jevis-improve`](../skills/jevis-improve/SKILL.md) to see which tips actually change what the agent does next and cut the ones that don't.
 - **A/B with `JEVIS_NUDGES=off`:** run a terminal with tips off for a few days and notice whether you're repeating yourself more, hitting more stuck command loops, or sending more work back.

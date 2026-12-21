@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { WORKER_MARKER } from "../src/context.mjs";
 import { onPost, onPrompt, onSession, onTool } from "../src/hooks.mjs";
 import { NUDGES_ROOT } from "../src/nudges.mjs";
-import { extractBashCandidates, formatProgressBlock, isProgressPath, isReadOnlyBash, loadActiveProgress, MAX_READ_BYTES, SESSION_CONTEXT_BUDGET } from "../src/progress.mjs";
+import { extractBashCandidates, formatProgressBlock, isProgressPath, isReadOnlyBash, loadActiveProgress, MAX_READ_BYTES, PROGRESS_MAX_AGE_MS, pruneProgressStates, SESSION_CONTEXT_BUDGET } from "../src/progress.mjs";
 import { readLog } from "../src/state.mjs";
 
 let home, cwd, scratch, prev;
@@ -345,4 +345,34 @@ test("workers receive their own progress file; JEVIS_NUDGES=off, off:true overri
   const disabledOut = onSession({ session_id: workerSid, cwd, hook_event_name: "SessionStart", source: "compact", model: "gpt-6.3-astra" });
   assert.doesNotMatch(context(disabledOut), /Finish step 2/);
   assert.match(context(disabledOut), /Design:/, "other session tips still fire");
+});
+
+test("pruneProgressStates drops stale session dirs while keeping active and recent ones", () => {
+  const staleDir = join(home, "progress", "s-stale");
+  const recentDir = join(home, "progress", "s-recent");
+  const keepDir = join(home, "progress", "s-current");
+  for (const d of [staleDir, recentDir, keepDir]) {
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, "active.json"), JSON.stringify({ path: join(scratch, "PROGRESS.md") }));
+  }
+  const now = Date.now();
+  const oldTime = new Date(now - PROGRESS_MAX_AGE_MS - 60_000);
+  utimesSync(join(staleDir, "active.json"), oldTime, oldTime);
+  utimesSync(staleDir, oldTime, oldTime);
+  utimesSync(join(keepDir, "active.json"), oldTime, oldTime);
+  utimesSync(keepDir, oldTime, oldTime);
+
+  const removed = pruneProgressStates({ now, keepSessionId: "s-current" });
+  assert.equal(removed, 1);
+  assert.equal(existsSync(staleDir), false, "stale progress dir pruned");
+  assert.equal(existsSync(recentDir), true, "recent progress dir kept");
+  assert.equal(existsSync(keepDir), true, "current session dir preserved");
+
+  // Also exercised via SessionStart(startup)
+  mkdirSync(staleDir, { recursive: true });
+  writeFileSync(join(staleDir, "active.json"), JSON.stringify({ path: join(scratch, "PROGRESS.md") }));
+  utimesSync(join(staleDir, "active.json"), oldTime, oldTime);
+  utimesSync(staleDir, oldTime, oldTime);
+  onSession({ session_id: "s-fresh-startup", cwd, hook_event_name: "SessionStart", source: "startup", model: "gpt-6.3-astra" });
+  assert.equal(existsSync(staleDir), false, "startup prunes stale progress dirs");
 });

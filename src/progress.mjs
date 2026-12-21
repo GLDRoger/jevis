@@ -23,6 +23,7 @@ import { ensureDir, jevisHome } from "./state.mjs";
 export const SESSION_CONTEXT_BUDGET = 8000;
 export const MAX_PROBE_PATHS = 8;
 export const MAX_READ_BYTES = 262_144;
+export const PROGRESS_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 const UNRESOLVED_CAP = 3;
 
 const DENIED_STEMS = new Set(["readme", "changelog", "skill", "agents", "claude", "gemini", "contributing", "license", "notice", "security", "wiki"]);
@@ -87,6 +88,31 @@ export function clearProgressState(sessionId) {
   try {
     rmSync(progressDir(sessionId), { recursive: true, force: true });
   } catch { /* fail open */ }
+}
+
+/** Drop stale per-session progress directories older than `maxAgeMs`. Fails open. */
+export function pruneProgressStates({ maxAgeMs = PROGRESS_MAX_AGE_MS, now = Date.now(), keepSessionId = null } = {}) {
+  const root = join(jevisHome(), "progress");
+  const keep = keepSessionId ? safeId(keepSessionId) : null;
+  let removed = 0;
+  try {
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory() || (keep && entry.name === keep)) continue;
+      const dir = join(root, entry.name);
+      try {
+        let latest = lstatSync(dir).mtimeMs;
+        try {
+          const activeStat = lstatSync(join(dir, "active.json"));
+          if (activeStat.mtimeMs > latest) latest = activeStat.mtimeMs;
+        } catch { /* no active.json */ }
+        if (now - latest > maxAgeMs) {
+          rmSync(dir, { recursive: true, force: true });
+          removed += 1;
+        }
+      } catch { /* skip unreadable entry */ }
+    }
+  } catch { /* no progress dir yet or unreadable */ }
+  return removed;
 }
 
 /** Nearest enclosing git worktree root for `cwd`, or null when `cwd` is outside any repository. */

@@ -6,8 +6,8 @@ The harness calls `node bin/jevis.mjs hook <name>` at five points, passing JSON 
 
 | Moment | Hook | What Jevis does |
 | --- | --- | --- |
-| Session starts, resumes, clears, or compacts | `SessionStart` (`PostCompact` too) | Injects `session` tips (~3.5 KB); on compaction, also feeds back the session's active progress Markdown file within an 8 KB total cap. `PostCompact` resets once-per-session tips and queues `check-in`. |
-| You send a message | `UserPromptSubmit` | Injects `prompt` tips (~0.2 KB; ~0.5 KB for GPT) plus a `feedback` tip after short vague complaints. Records the request and turn number locally. |
+| Session starts, resumes, clears, or compacts | `SessionStart` (`PostCompact` too) | Injects `session` tips (~3.3 KB); on compaction, also feeds back the session's active progress Markdown file within an 8 KB total cap. `PostCompact` resets once-per-session tips and queues `check-in`. |
+| You send a message | `UserPromptSubmit` | Injects `prompt` tips (~0.2 KB; ~0.35 KB for GPT) plus a `feedback` tip after short vague complaints. Records the request and turn number locally. |
 | Before a command or edit | `PreToolUse` | Injects a moment tip when triggered (`search`, `repeat-failure`, `repeat-check`, `port-in-use`, `check-in`). Never alters or blocks the call. |
 | After a tool runs | `PostToolUse` (and Claude's `PostToolUseFailure`) | Adds nothing. Logs exit codes, failures, edited files, and tool counts locally. |
 | Before ending a turn | `Stop` | Sends the agent back (max once per turn) if it claims checks pass while a check run after the last edit failed. If that's clean and the [design review](configuration.md#the-design-review) is on, renders finished visual work and reviews it. |
