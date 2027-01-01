@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { harnessOf } from "../src/context.mjs";
 import { toolResult } from "../src/post.mjs";
 import plugin, { finalMessage, openCodeReceipt, openCodeTool, runJevis, setup } from "../src/opencode.mjs";
@@ -26,7 +26,7 @@ test("opencode: payloads name OpenCode, its model, and Claude tool names", () =>
   assert.equal(plugin.id, "jevis");
   assert.deepEqual(harnessOf({ model_provider: "opencode", model: "gemini-4-neon", turn_id: "t" }), { harness: "OpenCode", model: "gemini-4-neon" });
   assert.equal(openCodeTool("shell", { command: "ls" }).tool_name, "Bash");
-  assert.equal(openCodeTool("edit", { filePath: "a.css", newString: "b" }, "/w").tool_input.file_path, "/w/a.css");
+  assert.equal(openCodeTool("edit", { filePath: "a.css", newString: "b" }, "/w").tool_input.file_path, resolve("/w", "a.css"));
   assert.equal(openCodeTool("patch", { patchText: "*** x" }).tool_input.input, "*** x");
   assert.equal(openCodeTool("cua_js", {}).tool_name, "cua_js");
 });
@@ -60,7 +60,7 @@ test("opencode: a tool result keeps the turn that started it", async () => {
   const post = h.runs.at(-1);
   assert.equal(post.input.turn_id, "m1");
   assert.ok(post.input.execution.start <= post.input.execution.end);
-  assert.equal(post.input.cwd, "/w/sub");
+  assert.equal(post.input.cwd, resolve("/w", "sub"));
 });
 
 test("opencode: a blocked stop sends the agent back with the reason", async () => {
@@ -93,7 +93,8 @@ test("opencode: a failing hook never breaks the session, and unloading removes e
 test("opencode: the real command sends back a false claim that checks pass", async () => {
   process.env.JEVIS_HOME = mkdtempSync(join(tmpdir(), "jevis-opencode-"));
   process.env.JEVIS_CRITIC = "off";
-  const base = { session_id: "opencode:e2e", cwd: tmpdir(), model_provider: "opencode", model: "gemini-4-neon", turn_id: "m1" };
+  // Its own empty folder: Jevis counts files written under cwd as edits, including its own state.
+  const base = { session_id: "opencode:e2e", cwd: mkdtempSync(join(tmpdir(), "jevis-project-")), model_provider: "opencode", model: "gemini-4-neon", turn_id: "m1" };
   await runJevis("prompt", { ...base, hook_event_name: "UserPromptSubmit", prompt: "Fix the bug and run the tests" });
   const call = async (id, tool, input, response) => {
     const start = Date.now();
