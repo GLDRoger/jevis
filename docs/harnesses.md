@@ -69,7 +69,7 @@ OpenCode (2.7 or newer) loads Jevis as a plugin. Create `~/.config/opencode/plug
 export { default } from "<repo>/src/opencode.mjs";
 ```
 
-Confirm with `opencode plugin list`. The end-of-turn check uses OpenCode's `experimental.idle` hook, so recheck it after a major OpenCode update. Subagent sessions skip that check.
+After a few seconds, confirm with `opencode plugin list`. Hooks need `node` on the `PATH` OpenCode starts with, or at `~/.local/bin/node`; without it Jevis stays silent. The end-of-turn check uses OpenCode's `experimental.idle` hook, so recheck it after a major OpenCode update. Subagent sessions skip that check.
 
 ## Adding another harness
 

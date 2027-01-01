@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 const CLI = fileURLToPath(new URL("../bin/jevis.mjs", import.meta.url));
 const TIMEOUT_MS = { stop: 420_000 };
 const MAX_OUTPUT = 65_536;
+const ERROR_TAIL = 16_384;
 
 // OpenCode may itself run on a bundled runtime, so process.execPath is not always Node.
 const nodePath = () => [join(homedir(), ".local/bin/node")].find(existsSync) ?? "node";
@@ -52,9 +53,16 @@ export function openCodeReceipt(event) {
   if (event.tool === "shell" || event.tool === "bash") {
     const output = event.result?.output && typeof event.result.output === "object" ? event.result.output : {};
     const metadata = event.result?.metadata ?? {};
-    return { exit_code: output.exit ?? metadata.exit, status: output.status ?? metadata.status, interrupted: Boolean(output.signal ?? metadata.signal ?? output.timeout ?? metadata.timeout) };
+    return { exit_code: output.exitCode ?? metadata.exit, status: metadata.status, interrupted: Boolean(output.signal || metadata.signal || output.timeout || metadata.timeout) };
   }
   return ["edit", "write", "patch", "apply_patch"].includes(event.tool) ? { success: true } : {};
+}
+
+/** Why a call failed, which Jevis scans for a busy port. Null unless it failed by status or exit code. */
+export function openCodeError(event) {
+  if (event.status === "error") return event.error?.message ?? null;
+  const text = event.result?.output?.output;
+  return openCodeReceipt(event).exit_code && typeof text === "string" ? text.slice(-ERROR_TAIL) : null;
 }
 
 /** The text of the newest assistant message, which is what the user reads. */
@@ -129,7 +137,7 @@ export async function setup(ctx, run = runJevis) {
       const call = calls.get(key);
       calls.delete(key);
       input.turn_id = call?.turn;
-      await run("post", { ...input, execution: { start: call?.start ?? null, end }, ...openCodeTool(event.tool, event.input, input.cwd), tool_response: openCodeReceipt(event), error: failed ? event.error?.message : undefined });
+      await run("post", { ...input, execution: { start: call?.start ?? null, end }, ...openCodeTool(event.tool, event.input, input.cwd), tool_response: openCodeReceipt(event), error: openCodeError(event) ?? undefined });
     })),
     // A message added here runs in the same turn instead of the session going idle.
     await ctx.session.hook("experimental.idle", safe(async (event) => {

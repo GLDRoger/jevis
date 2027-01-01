@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { harnessOf } from "../src/context.mjs";
 import { toolResult } from "../src/post.mjs";
-import plugin, { finalMessage, openCodeReceipt, openCodeTool, runJevis, setup } from "../src/opencode.mjs";
+import plugin, { finalMessage, openCodeError, openCodeReceipt, openCodeTool, runJevis, setup } from "../src/opencode.mjs";
 
 const reply = (text) => ({ type: "assistant", content: [{ type: "reasoning", text: "hidden" }, { type: "text", text }] });
 
@@ -32,12 +32,20 @@ test("opencode: payloads name OpenCode, its model, and Claude tool names", () =>
 });
 
 test("opencode: shell receipts tell success, failure, background and timeout apart", () => {
-  const result = (output) => toolResult({ model_provider: "opencode", hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" }, tool_response: openCodeReceipt({ tool: "shell", status: "completed", result: { output } }) }).it;
-  assert.equal(result({ exit: 0 }).success, true);
-  assert.equal(result({ exit: 1 }).success, false);
-  assert.equal(result({ status: "running" }).completed, false);
-  assert.equal(result({ timeout: true }).success, false);
+  const result = (output, metadata) => toolResult({ model_provider: "opencode", hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test" }, tool_response: openCodeReceipt({ tool: "shell", status: "completed", result: { output, metadata } }) }).it;
+  assert.equal(result({ exitCode: 0 }, { status: "completed", exit: 0 }).success, true);
+  assert.equal(result({ exitCode: 1 }, { status: "completed", exit: 1 }).success, false);
+  assert.equal(result({ exitCode: null }, { status: "running" }).completed, false);
+  assert.equal(result({ signal: false, timeout: true }).success, false);
   assert.equal(openCodeReceipt({ tool: "shell", status: "error" }).success, false);
+});
+
+test("opencode: only a failed call passes on its output, so a busy port gets its tip", () => {
+  const shell = (exitCode) => openCodeError({ tool: "shell", status: "completed", result: { output: { exitCode, output: "Error: listen EADDRINUSE :::3000" } } });
+  assert.match(shell(1), /EADDRINUSE/);
+  assert.equal(shell(0), null);
+  assert.equal(shell(null), null);
+  assert.equal(openCodeError({ tool: "read", status: "error", error: { message: "no file" } }), "no file");
 });
 
 test("opencode: startup, prompt and tool tips reach the next model request once", async () => {
@@ -56,7 +64,7 @@ test("opencode: a tool result keeps the turn that started it", async () => {
   await h.fire("prompt", { messageID: "m1", prompt: { text: "hi" } });
   await h.fire("execute.before", { tool: "shell", id: "c1", input: { command: "x", workdir: "sub" } });
   await h.fire("prompt", { messageID: "m2", prompt: { text: "next" } });
-  await h.fire("execute.after", { tool: "shell", id: "c1", status: "completed", input: { command: "x", workdir: "sub" }, result: { output: { exit: 0 } } });
+  await h.fire("execute.after", { tool: "shell", id: "c1", status: "completed", input: { command: "x", workdir: "sub" }, result: { output: { exitCode: 0 } } });
   const post = h.runs.at(-1);
   assert.equal(post.input.turn_id, "m1");
   assert.ok(post.input.execution.start <= post.input.execution.end);
