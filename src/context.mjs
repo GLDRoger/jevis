@@ -16,6 +16,7 @@ import { commandText, readSession } from "./transcript.mjs";
 /** Codex puts the model in the hook input; Claude Code only records it in the transcript. */
 export function harnessOf(input, { withModel = true } = {}) {
   if (input.model_provider === "gemini-cli" || input.model_provider === "antigravity") return { harness: input.model_provider === "gemini-cli" ? "Gemini CLI" : "Antigravity CLI", model: input.model ? String(input.model) : null };
+  if (input.model_provider === "opencode") return { harness: "OpenCode", model: input.model ? String(input.model) : null };
   if (input.model_provider === "meta") return { harness: "Muse Code", model: input.model ? String(input.model) : null };
   const transcript = input.transcript_path ?? "";
   // Claude Code now names the model on some events too, so its transcript path decides first.

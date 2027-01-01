@@ -14,7 +14,7 @@ Jevis never blocks a tool call or an edit. It only sends the agent back in two c
 
 ## Install
 
-Requires Node 22+. The installer handles Claude Code and Codex; Gemini CLI, Antigravity, and Muse Code are [wired by hand](docs/harnesses.md).
+Requires Node 22+. The installer handles Claude Code and Codex; Gemini CLI, Antigravity, Muse Code, and OpenCode are [wired by hand](docs/harnesses.md).
 
 ```sh
 git clone https://github.com/GLDRoger/jevis.git ~/code/jevis
@@ -30,7 +30,7 @@ node bin/jevis.mjs doctor                     # verify everything
 
 - [Tips and hooks](docs/tips.md) — every hook moment, every shipped tip, overriding tips, and worker sessions.
 - [Configuration](docs/configuration.md) — installer flags, design review, decision model, env vars, files, cost, and inspection commands.
-- [Other harnesses](docs/harnesses.md) — Gemini CLI, Antigravity, Muse Code, the Codex plugin, manual setup, and Windows.
+- [Other harnesses](docs/harnesses.md) — Gemini CLI, Antigravity, Muse Code, OpenCode, the Codex plugin, manual setup, and Windows.
 - [Writing lessons](WIKI.md) — custom content-aware checks for commands, edits, or turn endings.
 - [Evidence](docs/evidence.md) — v1 audit numbers, simulation results, and how to test Jevis on your own work.
 - [Beast and Jevis](https://github.com/GLDRoger/beast/blob/main/docs/layers.md) — how Jevis pairs with Beast's standing instruction files.

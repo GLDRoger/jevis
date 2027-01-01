@@ -61,6 +61,16 @@ Check what loaded with `/hooks panel` (Gemini) or `/hooks` (Antigravity).
 
 If you run Antigravity inside **T3 Code**, T3 sets `GEMINI_HOME` to `~/.t3/userdata/providers/antigravity/<id>`, so symlink `~/.gemini/config/hooks.json` into `~/.t3/userdata/providers/antigravity/<id>/config/hooks.json` as well.
 
+## OpenCode
+
+OpenCode (2.7 or newer) loads Jevis as a plugin. Create `~/.config/opencode/plugins/jevis.js` with your absolute checkout path, then run `opencode reload`:
+
+```js
+export { default } from "<repo>/src/opencode.mjs";
+```
+
+After a few seconds, confirm with `opencode plugin list`. Hooks need `node` on the `PATH` OpenCode starts with, or at `~/.local/bin/node`; without it Jevis stays silent. The end-of-turn check uses OpenCode's `experimental.idle` hook, so recheck it after a major OpenCode update. Subagent sessions skip that check.
+
 ## Adding another harness
 
 Anything speaking the same JSON-on-stdin hook contract works out of the box. Otherwise add a small adapter in `src/context.mjs` (`harnessOf` + transcript reader) and `src/hooks.mjs` (output shape).
