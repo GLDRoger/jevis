@@ -267,7 +267,8 @@ export function onPost(input) {
     const session = loadSession(input.session_id);
     if (input.turn_id && session.turnId && input.turn_id !== session.turnId) return null;
     // Inspect the result, never the command/arguments. Keep only the fact, not tool output.
-    const row = toolResult(input);
+    // OpenCode's adapter times each call itself; other harnesses leave this to their transcript.
+    const row = toolResult(input, { startedAt: input.execution?.start, endedAt: input.execution?.end });
     // Only a failed call counts: output that merely contains the words (a diff, a file read) is not a port error.
     const response = input.tool_response && typeof input.tool_response === "object" ? input.tool_response : {};
     const failed = row ? row.it.success === false : input.hook_event_name === "PostToolUseFailure" || response.is_error === true || (response.exit_code ?? 0) !== 0;
